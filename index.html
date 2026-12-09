@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>정육면체 전개도 땅따먹기 - 1~4인용 수학 보드게임</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti (승리 축하 효과) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%);
+            user-select: none;
+            overflow-x: hidden;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 입체감 있는 버튼 효과 */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        /* 보드판 스크롤 및 반응형 컨테이너 */
+        .board-wrapper {
+            width: 100%;
+            max-width: 720px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+            background-color: #64748b;
+            padding: 4px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15);
+        }
+        #game-board {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            background-color: #64748b;
+            border-top: 1px solid #64748b;
+            border-left: 1px solid #64748b;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .grid-cell {
+            background-color: #ffffff;
+            border-right: 1px solid #94a3b8;
+            border-bottom: 1px solid #94a3b8;
+            box-sizing: border-box;
+            transition: background-color 0.1s;
+            cursor: pointer;
+            position: relative;
+        }
+        .grid-cell:hover:not(.claimed) {
+            background-color: #e2e8f0;
+        }
+        /* 현재 선택 중인 칸 스타일 */
+        .grid-cell.selected-p1 {
+            background-color: #60a5fa !important; /* 파랑 선택 중 */
+            border-right: 1px solid #1d4ed8;
+            border-bottom: 1px solid #1d4ed8;
+            box-shadow: inset 0 0 0 1.5px #1d4ed8;
+        }
+        .grid-cell.selected-p2 {
+            background-color: #f87171 !important; /* 빨강 선택 중 */
+            border-right: 1px solid #b91c1c;
+            border-bottom: 1px solid #b91c1c;
+            box-shadow: inset 0 0 0 1.5px #b91c1c;
+        }
+        .grid-cell.selected-p3 {
+            background-color: #4ade80 !important; /* 초록 선택 중 */
+            border-right: 1px solid #15803d;
+            border-bottom: 1px solid #15803d;
+            box-shadow: inset 0 0 0 1.5px #15803d;
+        }
+        .grid-cell.selected-p4 {
+            background-color: #facc15 !important; /* 노랑 선택 중 */
+            border-right: 1px solid #a16207;
+            border-bottom: 1px solid #a16207;
+            box-shadow: inset 0 0 0 1.5px #a16207;
+        }
+        /* 확정된 땅 스타일 (확정 후에도 개별 정사각형 경계선이 또렷하게 보이도록 설정) */
+        .grid-cell.claimed-p1 {
+            background-color: #2563eb !important;
+            border-right: 1px solid #93c5fd !important;
+            border-bottom: 1px solid #93c5fd !important;
+            cursor: default;
+        }
+        .grid-cell.claimed-p2 {
+            background-color: #dc2626 !important;
+            border-right: 1px solid #fca5a5 !important;
+            border-bottom: 1px solid #fca5a5 !important;
+            cursor: default;
+        }
+        .grid-cell.claimed-p3 {
+            background-color: #16a34a !important;
+            border-right: 1px solid #86efac !important;
+            border-bottom: 1px solid #86efac !important;
+            cursor: default;
+        }
+        .grid-cell.claimed-p4 {
+            background-color: #eab308 !important;
+            border-right: 1px solid #fef08a !important;
+            border-bottom: 1px solid #fef08a !important;
+            cursor: default;
+        }
+        /* 애니메이션 */
+        @keyframes pulse-border {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .active-turn-card {
+            animation: pulse-border 2s infinite ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-5 text-slate-800">
+
+    <!-- 상단 헤더 -->
+    <header class="w-full max-w-4xl bg-white/90 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-wrap items-center justify-between gap-3 border-2 border-indigo-100">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-2xl shadow-inner">
+                🎲
+            </div>
+            <div>
+                <h1 class="font-jua text-xl sm:text-2xl text-indigo-900 tracking-wide">정육면체 전개도 땅따먹기</h1>
+                <p class="text-xs text-slate-500 font-medium">초등 5학년 2학기 5단원 [직육면체] 1~4인용 전략 게임</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button onclick="openHelpModal()" class="game-btn bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-2 px-3.5 rounded-xl border border-amber-300 text-xs sm:text-sm">
+                📖 정육면체 전개도 11가지 힌트
+            </button>
+            <button onclick="showSetupScreen()" id="btn-reset-top" class="hidden game-btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm">
+                🔄 새 게임 / 크기 변경
+            </button>
+        </div>
+    </header>
+
+        <!-- 1. 게임 설정 화면 (인원수 및 보드 크기 선택) -->
+        <section id="screen-setup" class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-4 border-white text-center max-w-2xl mx-auto w-full">
+            <div class="inline-block bg-indigo-100 text-indigo-700 font-bold px-4 py-1.5 rounded-full text-sm mb-3">
+                👥 혼자서 기록 도전부터 최대 4명 모둠 대결까지!
+            </div>
+            <h2 class="font-jua text-2xl sm:text-3xl text-slate-800 mb-2">인원수와 게임판 크기를 선택하세요</h2>
+            <p class="text-slate-600 mb-6 text-xs sm:text-sm">
+                <b>정사각형 6칸</b>을 선택해 <b>정육면체 전개도</b>를 만드세요. 더 이상 전개도를 놓을 곳이 없으면 게임이 끝납니다!
+            </p>
+
+            <!-- 인원수 선택 -->
+            <div class="mb-6 text-left">
+                <label class="block text-xs font-bold text-slate-500 mb-2">1️⃣ 참여 인원수 선택</label>
+                <div class="grid grid-cols-4 gap-2.5">
+                    <button onclick="selectPlayerCount(1)" id="pcount-btn-1" class="game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl py-3 px-2 flex flex-col items-center">
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">1인용</span>
+                        <span class="text-[11px] font-bold text-slate-500">기록 도전</span>
+                    </button>
+                    <button onclick="selectPlayerCount(2)" id="pcount-btn-2" class="game-btn bg-indigo-50 border-4 border-indigo-500 rounded-2xl py-3 px-2 flex flex-col items-center">
+                        <span class="font-jua text-lg sm:text-xl text-indigo-900">2인용</span>
+                        <span class="text-[11px] font-bold text-indigo-600">짝 대결</span>
+                    </button>
+                    <button onclick="selectPlayerCount(3)" id="pcount-btn-3" class="game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl py-3 px-2 flex flex-col items-center">
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">3인용</span>
+                        <span class="text-[11px] font-bold text-slate-500">삼파전</span>
+                    </button>
+                    <button onclick="selectPlayerCount(4)" id="pcount-btn-4" class="game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl py-3 px-2 flex flex-col items-center">
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">4인용</span>
+                        <span class="text-[11px] font-bold text-slate-500">모둠 대결</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 보드 크기 선택 카드 -->
+            <div class="mb-6 text-left">
+                <label class="block text-xs font-bold text-slate-500 mb-2">2️⃣ 게임판 크기 선택</label>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                    <button onclick="selectBoardSize(10)" id="size-btn-10" class="size-card game-btn bg-indigo-50 border-4 border-indigo-500 rounded-2xl p-3.5 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl mb-1">🟩</span>
+                        <span class="font-jua text-lg sm:text-xl text-indigo-900">10 × 10</span>
+                        <span class="text-[11px] font-bold text-indigo-600">빠른 대결 (100칸)</span>
+                    </button>
+
+                    <button onclick="selectBoardSize(20)" id="size-btn-20" class="size-card game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl mb-1">🟦</span>
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">20 × 20</span>
+                        <span class="text-[11px] font-bold text-slate-500">표준 대결 (400칸)</span>
+                    </button>
+
+                    <button onclick="selectBoardSize(30)" id="size-btn-30" class="size-card game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl mb-1">🟪</span>
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">30 × 30</span>
+                        <span class="text-[11px] font-bold text-slate-500">전략전 (900칸)</span>
+                    </button>
+
+                    <button onclick="selectBoardSize(40)" id="size-btn-40" class="size-card game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl mb-1">🟨</span>
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">40 × 40</span>
+                        <span class="text-[11px] font-bold text-slate-500">초대형 (1,600칸)</span>
+                    </button>
+
+                    <button onclick="selectBoardSize(50)" id="size-btn-50" class="size-card game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 flex flex-col items-center col-span-2 sm:col-span-1">
+                        <span class="text-xl sm:text-2xl mb-1">🟥</span>
+                        <span class="font-jua text-lg sm:text-xl text-slate-800">50 × 50</span>
+                        <span class="text-[11px] font-bold text-slate-500">마스터 (2,500칸)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 플레이어 이름 입력 (선택한 인원수만큼 동적 표시) -->
+            <div class="mb-7 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <label class="block text-xs font-bold text-slate-500 mb-2.5">3️⃣ 플레이어(팀) 이름 설정</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="player-inputs-grid">
+                    <div id="input-wrap-1">
+                        <label class="block text-xs font-bold text-blue-600 mb-1">🔵 1번 (파랑팀)</label>
+                        <input type="text" id="input-p1-name" value="파랑팀" maxlength="8" class="w-full px-3 py-2 rounded-xl border border-blue-200 focus:outline-none focus:border-blue-500 font-bold text-sm">
+                    </div>
+                    <div id="input-wrap-2">
+                        <label class="block text-xs font-bold text-rose-600 mb-1">🔴 2번 (빨강팀)</label>
+                        <input type="text" id="input-p2-name" value="빨강팀" maxlength="8" class="w-full px-3 py-2 rounded-xl border border-rose-200 focus:outline-none focus:border-rose-500 font-bold text-sm">
+                    </div>
+                    <div id="input-wrap-3" class="hidden">
+                        <label class="block text-xs font-bold text-emerald-600 mb-1">🟢 3번 (초록팀)</label>
+                        <input type="text" id="input-p3-name" value="초록팀" maxlength="8" class="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:outline-none focus:border-emerald-500 font-bold text-sm">
+                    </div>
+                    <div id="input-wrap-4" class="hidden">
+                        <label class="block text-xs font-bold text-amber-600 mb-1">🟡 4번 (노랑팀)</label>
+                        <input type="text" id="input-p4-name" value="노랑팀" maxlength="8" class="w-full px-3 py-2 rounded-xl border border-amber-200 focus:outline-none focus:border-amber-500 font-bold text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-jua text-2xl py-4 rounded-2xl shadow-lg">
+                게임 시작하기! 🚀
+            </button>
+        </section>
+
+        <!-- 2. 메인 게임 플레이 화면 -->
+        <section id="screen-play" class="hidden flex flex-col lg:flex-row gap-4 items-center lg:items-start justify-center">
+            
+            <!-- 왼쪽/상단: 플레이어 상태 및 조작 패널 -->
+            <div class="w-full lg:w-72 flex flex-col gap-3 shrink-0">
+                
+                <!-- 턴 표시 카드 (인원수에 맞춰 동적 렌더링) -->
+                <div id="player-cards-container" class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                    <!-- 자바스크립트로 1~4인용 카드 생성 -->
+                </div>
+
+                <!-- 현재 선택 상태 & 액션 버튼 박스 -->
+                <div class="bg-white rounded-2xl p-4 shadow-md border-2 border-slate-200 text-center">
+                    <div class="text-xs font-bold text-slate-500 mb-1">선택한 정사각형 조각</div>
+                    <div class="flex items-center justify-center gap-1.5 mb-3">
+                        <span id="selected-count" class="font-jua text-3xl text-indigo-600">0</span>
+                        <span class="font-jua text-xl text-slate-400">/ 6 칸</span>
+                    </div>
+
+                    <!-- 6칸 시각적 인디케이터 -->
+                    <div class="flex justify-center gap-1.5 mb-4" id="selection-dots">
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                        <div class="w-4 h-4 rounded bg-slate-200"></div>
+                    </div>
+
+                    <!-- 조작 버튼들 -->
+                    <div class="flex flex-col gap-2">
+                        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold py-2.5 px-3 rounded-xl">
+                            ⚡ 6칸을 모두 선택하면 자동으로 정육면체 전개도인지 확인합니다!
+                        </div>
+                        <button onclick="clearSelection()" id="btn-clear" disabled class="w-full game-btn bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm py-2.5 rounded-xl border border-slate-300">
+                            ↩️ 선택한 칸 모두 지우기
+                        </button>
+                    </div>
+
+                    <hr class="my-3 border-slate-100">
+
+                    <!-- 항복 / 못 찾겠어요 버튼 -->
+                    <button onclick="surrenderTurn()" id="btn-surrender" class="w-full game-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs py-2.5 rounded-xl">
+                        🏳️ 더 이상 전개도를 못 찾겠어요 (종료/항복)
+                    </button>
+                </div>
+
+                <!-- 실시간 알림 메시지 박스 (alert 대체) -->
+                <div id="status-toast" class="bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl p-3 text-xs font-medium leading-relaxed text-center">
+                    빈 칸을 클릭하여 정육면체 전개도 모양(6칸)을 만들어 보세요!
+                </div>
+            </div>
+
+            <!-- 오른쪽/하단: 격자 게임판 -->
+            <div class="w-full flex-grow flex flex-col items-center">
+                <div class="board-wrapper" id="board-wrapper">
+                    <div id="game-board">
+                        <!-- 자바스크립트로 10x10, 20x20, 30x30 격자 생성 -->
+                    </div>
+                </div>
+                <div class="mt-2 text-xs text-slate-500 font-medium flex items-center gap-4">
+                    <span>현재 보드 크기: <strong id="board-size-label" class="text-indigo-700">10 × 10</strong></span>
+                    <span>남은 빈 칸: <strong id="remaining-cells-label" class="text-slate-700">100칸</strong></span>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 모달 1: 정육면체 전개도 11가지 참고표 -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4 border-b pb-3">
+                <h3 class="font-jua text-2xl text-indigo-900">📖 정육면체의 전개도 11가지 모두 보기</h3>
+                <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 mb-4 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                💡 <b>선생님 팁:</b> 아래 11가지 모양을 <b>돌리거나(회전) 뒤집은(대칭) 모양</b>도 모두 정육면체 전개도입니다! 6개의 정사각형이 변끼리 서로 이어져 있어야 합니다.
+            </p>
+            
+            <!-- 11가지 전개도 미니 그리드 렌더링 영역 -->
+            <div id="eleven-nets-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                <!-- JS로 자동 생성 -->
+            </div>
+
+            <button onclick="closeHelpModal()" class="w-full game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-jua text-lg py-3 rounded-xl">
+                확인했어요! 게임으로 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <!-- 모달 2: 항복 확인 및 승리 결과 모달 -->
+    <div id="gameover-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl text-center">
+            <div id="winner-emoji" class="text-6xl mb-3">🏆</div>
+            <h2 id="winner-title" class="font-jua text-3xl text-indigo-900 mb-2">파랑팀 승리!</h2>
+            <p id="winner-reason" class="text-sm text-slate-600 mb-5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                상대방이 더 이상 전개도를 찾지 못했습니다!
+            </p>
+
+            <div id="final-scores-grid" class="grid grid-cols-2 gap-2.5 mb-6">
+                <!-- 자바스크립트로 참여 인원별 최종 점수 렌더링 -->
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button onclick="restartSameSize()" class="flex-1 game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-jua text-lg py-3 rounded-xl">
+                    🔄 같은 크기로 다시하기
+                </button>
+                <button onclick="showSetupScreen()" class="flex-1 game-btn bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-lg py-3 rounded-xl">
+                    ⚙️ 크기 바꾸기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. 정육면체 11가지 표준 전개도 데이터 및 수학적 판별 알고리즘
+        // =========================================================================
+        const BASE_CUBE_NETS = [
+            // 1-4-1형 (6가지)
+            [[0,0], [1,0], [1,1], [1,2], [1,3], [2,0]],
+            [[0,0], [1,0], [1,1], [1,2], [1,3], [2,1]],
+            [[0,0], [1,0], [1,1], [1,2], [1,3], [2,2]],
+            [[0,0], [1,0], [1,1], [1,2], [1,3], [2,3]],
+            [[0,1], [1,0], [1,1], [1,2], [1,3], [2,1]],
+            [[0,1], [1,0], [1,1], [1,2], [1,3], [2,2]],
+            // 2-3-1형 (3가지)
+            [[0,0], [0,1], [1,1], [1,2], [1,3], [2,1]],
+            [[0,0], [0,1], [1,1], [1,2], [1,3], [2,2]],
+            [[0,0], [0,1], [1,1], [1,2], [1,3], [2,3]],
+            // 2-2-2 계단형 (1가지)
+            [[0,0], [0,1], [1,1], [1,2], [2,2], [2,3]],
+            // 3-3형 (1가지)
+            [[0,0], [0,1], [0,2], [1,2], [1,3], [1,4]]
+        ];
+
+        // 회전 및 좌우 대칭을 포함한 모든 88가지 유효 패턴 시그니처 저장 Set
+        const VALID_NET_SIGNATURES = new Set();
+        // 남은 공간 탐색을 위해 각 시그니처별 실제 상대 좌표 배열 목록 저장
+        const ALL_ORIENTED_NETS = [];
+
+        function normalizeCoords(coords) {
+            const minR = Math.min(...coords.map(p => p[0]));
+            const minC = Math.min(...coords.map(p => p[1]));
+            const shifted = coords.map(([r, c]) => [r - minR, c - minC]);
+            shifted.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+            return shifted;
+        }
+
+        function coordsToSignature(coords) {
+            return normalizeCoords(coords).map(([r, c]) => `${r},${c}`).join('|');
+        }
+
+        function initValidNetSignatures() {
+            VALID_NET_SIGNATURES.clear();
+            ALL_ORIENTED_NETS.length = 0;
+
+            BASE_CUBE_NETS.forEach(base => {
+                let current = base.map(p => [...p]);
+                // 4방향 회전 × 2가지(원본, 좌우반전) = 8가지 변환
+                for (let flip = 0; flip < 2; flip++) {
+                    for (let rot = 0; rot < 4; rot++) {
+                        const norm = normalizeCoords(current);
+                        const sig = norm.map(([r, c]) => `${r},${c}`).join('|');
+                        if (!VALID_NET_SIGNATURES.has(sig)) {
+                            VALID_NET_SIGNATURES.add(sig);
+                            ALL_ORIENTED_NETS.push(norm);
+                        }
+                        // 90도 시계방향 회전: (r, c) -> (c, -r)
+                        current = current.map(([r, c]) => [c, -r]);
+                    }
+                    // 좌우 대칭: (r, c) -> (r, -c)
+                    current = current.map(([r, c]) => [r, -c]);
+                }
+            });
+        }
+
+        // 선택한 6칸이 정육면체 전개도인지 확인
+        function isCubeNet(coords) {
+            if (coords.length !== 6) return false;
+            const sig = coordsToSignature(coords);
+            return VALID_NET_SIGNATURES.has(sig);
+        }
+
+        // 보드판에 아직 전개도를 놓을 수 있는 자리가 하나라도 있는지 검사
+        function hasAnyValidMoveLeft() {
+            for (let r = 0; r < boardSize; r++) {
+                for (let c = 0; c < boardSize; c++) {
+                    if (boardState[r][c] !== 0) continue;
+                    for (let i = 0; i < ALL_ORIENTED_NETS.length; i++) {
+                        const pattern = ALL_ORIENTED_NETS[i];
+                        let fits = true;
+                        for (let j = 0; j < 6; j++) {
+                            const nr = r + pattern[j][0];
+                            const nc = c + pattern[j][1];
+                            if (nr < 0 || nr >= boardSize || nc < 0 || nc >= boardSize || boardState[nr][nc] !== 0) {
+                                fits = false;
+                                break;
+                            }
+                        }
+                        if (fits) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // =========================================================================
+        // 2. 게임 상태 변수 및 플레이어 테마 설정
+        // =========================================================================
+        let playerCount = 2; // 1 ~ 4인용
+        let boardSize = 10; // 기본 10x10
+        let boardState = []; // 0: 빈칸, 1~4: 각 플레이어 확정
+        let currentTurn = 1; // 1 ~ playerCount
+        let selectedCells = []; // 현재 턴에 클릭한 [{r, c}] 배열
+        let scores = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        let playerNames = { 1: "파랑팀", 2: "빨강팀", 3: "초록팀", 4: "노랑팀" };
+        let isGameOver = false;
+
+        const PLAYER_THEMES = {
+            1: {
+                defaultName: "파랑팀",
+                dotBg: "bg-blue-600",
+                selectDotBg: "bg-blue-500",
+                cardActive: "rounded-2xl p-3 border-4 border-blue-500 bg-blue-50 shadow-md active-turn-card transition-all",
+                cardInactive: "rounded-2xl p-3 border-2 border-slate-200 bg-white opacity-65 transition-all",
+                titleText: "text-blue-800",
+                subText: "text-blue-600",
+                scoreText: "text-blue-700",
+                badgeBg: "bg-blue-600",
+                finalBox: "bg-blue-50 border border-blue-200 rounded-2xl p-3",
+                finalName: "text-xs font-bold text-blue-700",
+                finalScore: "font-jua text-2xl text-blue-800"
+            },
+            2: {
+                defaultName: "빨강팀",
+                dotBg: "bg-rose-600",
+                selectDotBg: "bg-rose-500",
+                cardActive: "rounded-2xl p-3 border-4 border-rose-500 bg-rose-50 shadow-md active-turn-card transition-all",
+                cardInactive: "rounded-2xl p-3 border-2 border-slate-200 bg-white opacity-65 transition-all",
+                titleText: "text-rose-800",
+                subText: "text-rose-600",
+                scoreText: "text-rose-700",
+                badgeBg: "bg-rose-600",
+                finalBox: "bg-rose-50 border border-rose-200 rounded-2xl p-3",
+                finalName: "text-xs font-bold text-rose-700",
+                finalScore: "font-jua text-2xl text-rose-800"
+            },
+            3: {
+                defaultName: "초록팀",
+                dotBg: "bg-emerald-600",
+                selectDotBg: "bg-emerald-500",
+                cardActive: "rounded-2xl p-3 border-4 border-emerald-500 bg-emerald-50 shadow-md active-turn-card transition-all",
+                cardInactive: "rounded-2xl p-3 border-2 border-slate-200 bg-white opacity-65 transition-all",
+                titleText: "text-emerald-800",
+                subText: "text-emerald-600",
+                scoreText: "text-emerald-700",
+                badgeBg: "bg-emerald-600",
+                finalBox: "bg-emerald-50 border border-emerald-200 rounded-2xl p-3",
+                finalName: "text-xs font-bold text-emerald-700",
+                finalScore: "font-jua text-2xl text-emerald-800"
+            },
+            4: {
+                defaultName: "노랑팀",
+                dotBg: "bg-amber-500",
+                selectDotBg: "bg-amber-400",
+                cardActive: "rounded-2xl p-3 border-4 border-amber-500 bg-amber-50 shadow-md active-turn-card transition-all",
+                cardInactive: "rounded-2xl p-3 border-2 border-slate-200 bg-white opacity-65 transition-all",
+                titleText: "text-amber-800",
+                subText: "text-amber-600",
+                scoreText: "text-amber-700",
+                badgeBg: "bg-amber-500",
+                finalBox: "bg-amber-50 border border-amber-200 rounded-2xl p-3",
+                finalName: "text-xs font-bold text-amber-700",
+                finalScore: "font-jua text-2xl text-amber-800"
+            }
+        };
+
+        // =========================================================================
+        // 3. UI 및 게임 흐름 제어 함수
+        // =========================================================================
+        function selectPlayerCount(count) {
+            playerCount = count;
+            [1, 2, 3, 4].forEach(c => {
+                const btn = document.getElementById(`pcount-btn-${c}`);
+                const titleEl = btn.querySelector('span:first-child');
+                const subEl = btn.querySelector('span:last-child');
+                if (c === count) {
+                    btn.className = "game-btn bg-indigo-50 border-4 border-indigo-500 rounded-2xl py-3 px-2 flex flex-col items-center";
+                    titleEl.className = "font-jua text-lg sm:text-xl text-indigo-900";
+                    subEl.className = "text-[11px] font-bold text-indigo-600";
+                } else {
+                    btn.className = "game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl py-3 px-2 flex flex-col items-center";
+                    titleEl.className = "font-jua text-lg sm:text-xl text-slate-800";
+                    subEl.className = "text-[11px] font-bold text-slate-500";
+                }
+
+                // 인원수에 맞춰 이름 입력칸 표시/숨김
+                const wrap = document.getElementById(`input-wrap-${c}`);
+                if (c <= count) {
+                    wrap.classList.remove('hidden');
+                } else {
+                    wrap.classList.add('hidden');
+                }
+            });
+
+            // 1인용일 때는 기본 이름을 '도전자'로 제안
+            const p1Input = document.getElementById('input-p1-name');
+            if (count === 1 && p1Input.value === "파랑팀") {
+                p1Input.value = "도전자";
+            } else if (count > 1 && p1Input.value === "도전자") {
+                p1Input.value = "파랑팀";
+            }
+        }
+
+        function selectBoardSize(size) {
+            boardSize = size;
+            [10, 20, 30, 40, 50].forEach(s => {
+                const btn = document.getElementById(`size-btn-${s}`);
+                const titleEl = btn.querySelector('span:nth-child(2)');
+                const subEl = btn.querySelector('span:nth-child(3)');
+                const extraClass = (s === 50) ? " col-span-2 sm:col-span-1" : "";
+                if (s === size) {
+                    btn.className = "size-card game-btn bg-indigo-50 border-4 border-indigo-500 rounded-2xl p-3.5 flex flex-col items-center" + extraClass;
+                    titleEl.className = "font-jua text-lg sm:text-xl text-indigo-900";
+                    subEl.className = "text-[11px] font-bold text-indigo-600";
+                } else {
+                    btn.className = "size-card game-btn bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 flex flex-col items-center" + extraClass;
+                    titleEl.className = "font-jua text-lg sm:text-xl text-slate-800";
+                    subEl.className = "text-[11px] font-bold text-slate-500";
+                }
+            });
+        }
+
+        function showSetupScreen() {
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('screen-play').classList.add('hidden');
+            document.getElementById('btn-reset-top').classList.add('hidden');
+            document.getElementById('screen-setup').classList.remove('hidden');
+        }
+
+        function startGame() {
+            // 플레이어 이름 설정
+            for (let p = 1; p <= 4; p++) {
+                const inputVal = document.getElementById(`input-p${p}-name`).value.trim();
+                playerNames[p] = inputVal || (playerCount === 1 && p === 1 ? "도전자" : PLAYER_THEMES[p].defaultName);
+            }
+
+            document.getElementById('board-size-label').textContent = `${boardSize} × ${boardSize}`;
+
+            // 상태 초기화
+            boardState = Array.from({ length: boardSize }, () => Array(boardSize).fill(0));
+            currentTurn = 1;
+            selectedCells = [];
+            scores = { 1: 0, 2: 0, 3: 0, 4: 0 };
+            isGameOver = false;
+
+            // 플레이어 카드 동적 생성
+            renderPlayerCards();
+
+            // 1인용/다인용 종료 버튼 문구 조정
+            const surrenderBtn = document.getElementById('btn-surrender');
+            surrenderBtn.textContent = playerCount === 1 
+                ? "🏁 더 이상 전개도를 못 찾겠어요 (기록 마감)" 
+                : "🏳️ 더 이상 전개도를 못 찾겠어요 (항복)";
+
+            // 화면 전환
+            document.getElementById('screen-setup').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('screen-play').classList.remove('hidden');
+            document.getElementById('btn-reset-top').classList.remove('hidden');
+
+            renderBoard();
+            updateUI();
+            showToast(`게임 시작! [${playerNames[1]}]부터 빈 칸 6개를 골라 정육면체 전개도를 만드세요.`, "info");
+        }
+
+        function renderPlayerCards() {
+            const container = document.getElementById('player-cards-container');
+            container.innerHTML = '';
+            container.className = playerCount === 1 
+                ? "grid grid-cols-1 gap-2" 
+                : "grid grid-cols-2 lg:grid-cols-1 gap-2";
+
+            for (let p = 1; p <= playerCount; p++) {
+                const theme = PLAYER_THEMES[p];
+                const card = document.createElement('div');
+                card.id = `card-p${p}`;
+                card.className = theme.cardInactive;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-jua text-base sm:text-lg ${theme.titleText} flex items-center gap-1.5 truncate">
+                            <span class="w-3 h-3 rounded-full ${theme.dotBg} inline-block shrink-0"></span>
+                            <span class="truncate">${playerNames[p]}</span>
+                        </span>
+                        <span id="badge-p${p}-turn" class="hidden text-[10px] font-bold ${theme.badgeBg} text-white px-2 py-0.5 rounded-full shrink-0">
+                            ${playerCount === 1 ? "도전 중" : "내 차례!"}
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline justify-between">
+                        <span class="text-xs ${theme.subText} font-bold">만든 전개도</span>
+                        <span id="score-p${p}" class="font-jua text-xl sm:text-2xl ${theme.scoreText}">0개</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        function restartSameSize() {
+            startGame();
+        }
+
+        // 격자 보드판 생성
+        function renderBoard() {
+            const boardEl = document.getElementById('game-board');
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${boardSize}, minmax(0, 1fr))`;
+            boardEl.style.gridTemplateRows = `repeat(${boardSize}, minmax(0, 1fr))`;
+
+            const fragment = document.createDocumentFragment();
+            for (let r = 0; r < boardSize; r++) {
+                for (let c = 0; c < boardSize; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    cell.onclick = () => handleCellClick(r, c);
+                    fragment.appendChild(cell);
+                }
+            }
+            boardEl.appendChild(fragment);
+        }
+
+        // 셀 클릭 이벤트 처리 (한 번 누르면 색칠, 다시 누르면 해제 + 6칸 완성 시 자동 판별)
+        function handleCellClick(r, c) {
+            if (isGameOver) return;
+
+            // 이미 누군가 차지한 땅이면 무시
+            if (boardState[r][c] !== 0) {
+                showToast("이미 다른 전개도가 차지한 칸입니다!", "warning");
+                return;
+            }
+
+            // 이미 현재 선택 중인 칸인지 확인 (다시 누르면 원래대로 해제)
+            const existingIdx = selectedCells.findIndex(item => item.r === r && item.c === c);
+            const cellEl = getCellElement(r, c);
+
+            if (existingIdx !== -1) {
+                selectedCells.splice(existingIdx, 1);
+                cellEl.classList.remove('selected-p1', 'selected-p2', 'selected-p3', 'selected-p4');
+                updateUI();
+                showToast(`선택이 취소되었습니다. (현재 ${selectedCells.length} / 6칸)`, "info");
+                return;
+            }
+
+            // 이미 6칸이 선택된 상태(오답 후 수정 중)라면 안내
+            if (selectedCells.length >= 6) {
+                showToast("이미 6칸이 선택되어 있습니다! 색칠된 칸을 다시 눌러 취소한 뒤 선택해 주세요.", "warning");
+                return;
+            }
+
+            // 새로 선택 추가 (색칠)
+            selectedCells.push({ r, c });
+            cellEl.classList.add(`selected-p${currentTurn}`);
+            updateUI();
+
+            // 6칸이 모두 선택되면 버튼 없이 자동으로 정육면체 전개도인지 확인!
+            if (selectedCells.length === 6) {
+                setTimeout(() => {
+                    checkAutoNet();
+                }, 120); // 6번째 칸이 색칠되는 모습을 눈으로 살짝 보여준 뒤 판별
+            }
+        }
+
+        function getCellElement(r, c) {
+            const boardEl = document.getElementById('game-board');
+            return boardEl.children[r * boardSize + c];
+        }
+
+        function clearSelection() {
+            selectedCells.forEach(({ r, c }) => {
+                const cellEl = getCellElement(r, c);
+                cellEl.classList.remove('selected-p1', 'selected-p2', 'selected-p3', 'selected-p4');
+            });
+            selectedCells = [];
+            updateUI();
+            showToast(`선택한 칸을 모두 지웠습니다. 다시 6칸을 골라보세요!`, "info");
+        }
+
+        // 6칸 선택 완료 시 자동 검증 로직
+        function checkAutoNet() {
+            if (selectedCells.length !== 6 || isGameOver) return;
+
+            const coords = selectedCells.map(item => [item.r, item.c]);
+            
+            if (isCubeNet(coords)) {
+                // 정답! 땅 확정
+                selectedCells.forEach(({ r, c }) => {
+                    boardState[r][c] = currentTurn;
+                    const cellEl = getCellElement(r, c);
+                    cellEl.classList.remove('selected-p1', 'selected-p2', 'selected-p3', 'selected-p4');
+                    cellEl.classList.add('claimed', `claimed-p${currentTurn}`);
+                });
+
+                scores[currentTurn]++;
+                selectedCells = [];
+
+                // 보드판에 더 둘 수 있는 자리가 남았는지 확인
+                if (!hasAnyValidMoveLeft()) {
+                    updateUI();
+                    triggerGameOver(currentTurn, `보드판에 더 이상 정육면체 전개도를 만들 수 있는 공간이 없습니다!`, false);
+                    return;
+                }
+
+                // 턴 교대 (1 -> 2 -> ... -> playerCount -> 1)
+                currentTurn = (currentTurn % playerCount) + 1;
+                updateUI();
+
+                if (playerCount === 1) {
+                    showToast(`⭕ 정답입니다! 벌써 ${scores[1]}개의 전개도를 찾았어요. 계속 도전해 보세요!`, "success");
+                } else {
+                    showToast(`⭕ 정답입니다! 멋진 정육면체 전개도네요. 이제 [${playerNames[currentTurn]}] 차례입니다!`, "success");
+                }
+
+            } else {
+                // 오답! 흔들림 효과 및 안내 (색칠된 칸을 다시 눌러 수정할 수 있도록 유지)
+                const boardWrapper = document.getElementById('board-wrapper');
+                boardWrapper.classList.remove('animate-shake');
+                void boardWrapper.offsetWidth; // 리플로우 트리거
+                boardWrapper.classList.add('animate-shake');
+
+                showToast("❌ 정육면체 전개도가 아닙니다! 색칠된 칸을 다시 눌러 수정하거나 [모두 지우기]를 누르세요.", "error");
+            }
+        }
+
+        // 더 이상 못 찾겠어요 (항복 / 1인용 기록 마감) 버튼
+        function surrenderTurn() {
+            if (isGameOver) return;
+            if (playerCount === 1) {
+                triggerGameOver(1, `[${playerNames[1]}]님이 총 ${scores[1]}개의 정육면체 전개도를 찾아 기록을 마감했습니다!`, true);
+            } else {
+                triggerGameOver(currentTurn, `[${playerNames[currentTurn]}]이(가) 더 이상 전개도를 찾지 못해 기권했습니다.`, true);
+            }
+        }
+
+        // 게임 종료 및 결과 모달 표시
+        function triggerGameOver(triggerPlayer, reasonText, isSurrender) {
+            isGameOver = true;
+
+            const titleEl = document.getElementById('winner-title');
+            const emojiEl = document.getElementById('winner-emoji');
+
+            if (playerCount === 1) {
+                emojiEl.textContent = "🏆";
+                titleEl.textContent = `🎉 총 ${scores[1]}개 완성! 🎉`;
+                titleEl.className = "font-jua text-3xl mb-2 text-blue-700";
+            } else if (isSurrender) {
+                // 항복한 경우: 항복한 사람을 제외한 나머지 중 최고 득점자(또는 다음 순서) 판정
+                let bestScore = -1;
+                let winners = [];
+                for (let p = 1; p <= playerCount; p++) {
+                    if (p === triggerPlayer) continue;
+                    if (scores[p] > bestScore) {
+                        bestScore = scores[p];
+                        winners = [p];
+                    } else if (scores[p] === bestScore) {
+                        winners.push(p);
+                    }
+                }
+                emojiEl.textContent = "🏆";
+                if (winners.length === 1) {
+                    const w = winners[0];
+                    titleEl.textContent = `🎉 ${playerNames[w]} 승리! 🎉`;
+                    titleEl.className = `font-jua text-3xl mb-2 ${PLAYER_THEMES[w].scoreText}`;
+                } else {
+                    const namesStr = winners.map(w => playerNames[w]).join(', ');
+                    titleEl.textContent = `🤝 ${namesStr} 공동 승리!`;
+                    titleEl.className = "font-jua text-2xl sm:text-3xl mb-2 text-indigo-800";
+                }
+            } else {
+                // 보드판이 가득 차서 끝난 경우: 마지막에 둔 사람 또는 최다 득점자 안내
+                let maxScore = -1;
+                let topPlayers = [];
+                for (let p = 1; p <= playerCount; p++) {
+                    if (scores[p] > maxScore) {
+                        maxScore = scores[p];
+                        topPlayers = [p];
+                    } else if (scores[p] === maxScore) {
+                        topPlayers.push(p);
+                    }
+                }
+                emojiEl.textContent = "🏆";
+                if (topPlayers.length === 1) {
+                    const w = topPlayers[0];
+                    titleEl.textContent = `🎉 ${playerNames[w]} 최종 승리! 🎉`;
+                    titleEl.className = `font-jua text-3xl mb-2 ${PLAYER_THEMES[w].scoreText}`;
+                } else {
+                    const namesStr = topPlayers.map(w => playerNames[w]).join(', ');
+                    titleEl.textContent = `🤝 ${namesStr} 공동 우승!`;
+                    titleEl.className = "font-jua text-2xl sm:text-3xl mb-2 text-indigo-800";
+                }
+            }
+
+            document.getElementById('winner-reason').textContent = reasonText;
+
+            // 참여 인원별 최종 점수 카드 렌더링
+            const scoresGrid = document.getElementById('final-scores-grid');
+            scoresGrid.innerHTML = '';
+            scoresGrid.className = playerCount === 1 ? "grid grid-cols-1 gap-2.5 mb-6" : "grid grid-cols-2 gap-2.5 mb-6";
+
+            for (let p = 1; p <= playerCount; p++) {
+                const theme = PLAYER_THEMES[p];
+                const box = document.createElement('div');
+                box.className = theme.finalBox;
+                box.innerHTML = `
+                    <div class="${theme.finalName}">${playerNames[p]}</div>
+                    <div class="${theme.finalScore}">${scores[p]}개</div>
+                `;
+                scoresGrid.appendChild(box);
+            }
+
+            document.getElementById('gameover-modal').classList.remove('hidden');
+
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+            }
+        }
+
+        // UI 상태 업데이트 (점수, 턴 하이라이트, 버튼 활성화, 남은 칸 수)
+        function updateUI() {
+            let totalUsedNets = 0;
+
+            for (let p = 1; p <= playerCount; p++) {
+                totalUsedNets += scores[p];
+                const scoreEl = document.getElementById(`score-p${p}`);
+                if (scoreEl) scoreEl.textContent = `${scores[p]}개`;
+
+                const cardEl = document.getElementById(`card-p${p}`);
+                const badgeEl = document.getElementById(`badge-p${p}-turn`);
+                const theme = PLAYER_THEMES[p];
+
+                if (p === currentTurn) {
+                    cardEl.className = theme.cardActive;
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    cardEl.className = theme.cardInactive;
+                    badgeEl.classList.add('hidden');
+                }
+            }
+
+            // 선택 개수 및 인디케이터 점 업데이트
+            const count = selectedCells.length;
+            document.getElementById('selected-count').textContent = count;
+            
+            const dots = document.getElementById('selection-dots').children;
+            const activeColor = PLAYER_THEMES[currentTurn].selectDotBg;
+            for (let i = 0; i < 6; i++) {
+                dots[i].className = `w-4 h-4 rounded transition-colors ${i < count ? activeColor : 'bg-slate-200'}`;
+            }
+
+            // 버튼 활성화 여부
+            document.getElementById('btn-clear').disabled = (count === 0);
+
+            // 남은 빈 칸 계산
+            const totalCells = boardSize * boardSize;
+            const usedCells = totalUsedNets * 6;
+            document.getElementById('remaining-cells-label').textContent = `${totalCells - usedCells}칸`;
+        }
+
+        function showToast(msg, type) {
+            const toast = document.getElementById('status-toast');
+            toast.textContent = msg;
+            toast.className = "rounded-xl p-3 text-xs font-bold leading-relaxed text-center transition-colors border ";
+            
+            if (type === 'success') {
+                toast.className += "bg-emerald-50 border-emerald-300 text-emerald-800";
+            } else if (type === 'error') {
+                toast.className += "bg-rose-50 border-rose-300 text-rose-800";
+            } else if (type === 'warning') {
+                toast.className += "bg-amber-50 border-amber-300 text-amber-800";
+            } else {
+                toast.className += "bg-indigo-50 border-indigo-200 text-indigo-900";
+            }
+        }
+
+        // =========================================================================
+        // 4. 도움말 모달 (11가지 정육면체 전개도 시각화)
+        // =========================================================================
+        function renderElevenNetsGuide() {
+            const container = document.getElementById('eleven-nets-grid');
+            container.innerHTML = '';
+
+            const labels = [
+                "1-4-1형 ①", "1-4-1형 ②", "1-4-1형 ③", "1-4-1형 ④",
+                "1-4-1형 ⑤", "1-4-1형 ⑥", "2-3-1형 ①", "2-3-1형 ②",
+                "2-3-1형 ③", "2-2-2 계단형", "3-3형"
+            ];
+
+            BASE_CUBE_NETS.forEach((net, idx) => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col items-center";
+
+                // 3행 5열 미니 그리드
+                const miniGrid = document.createElement('div');
+                miniGrid.className = "grid grid-cols-5 gap-0.5 w-24 h-14 mb-1.5";
+
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        const cell = document.createElement('div');
+                        const isFilled = net.some(([nr, nc]) => nr === r && nc === c);
+                        cell.className = isFilled 
+                            ? "bg-indigo-500 rounded-[2px] border border-indigo-700" 
+                            : "bg-transparent";
+                        miniGrid.appendChild(cell);
+                    }
+                }
+
+                const label = document.createElement('span');
+                label.className = "text-[11px] font-bold text-slate-600";
+                label.textContent = labels[idx];
+
+                card.appendChild(miniGrid);
+                card.appendChild(label);
+                container.appendChild(card);
+            });
+        }
+
+        function openHelpModal() {
+            document.getElementById('help-modal').classList.remove('hidden');
+        }
+
+        function closeHelpModal() {
+            document.getElementById('help-modal').classList.add('hidden');
+        }
+
+        // 초기화 실행
+        window.onload = function() {
+            initValidNetSignatures();
+            renderElevenNetsGuide();
+        };
+    </script>
+</body>
+</html>
